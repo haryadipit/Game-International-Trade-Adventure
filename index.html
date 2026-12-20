@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>INTERNATIONAL TRADE ADVENTURE — Explore the World, Master Global Trade!</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js for 3D Ocean & Ship Animation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --navy: #041326;
+      --ocean: #0b3954;
+      --turquoise: #0891b2;
+      --aqua: #22d3ee;
+      --gold: #f59e0b;
+      --gold-light: #fde68a;
+      --glass: rgba(7, 25, 47, 0.78);
+      --glass-border: rgba(56, 189, 248, 0.28);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: var(--navy);
+      color: #f8fafc;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-display { font-family: 'Cinzel', Georgia, serif; }
+
+    /* Fullscreen 3D Canvas Background */
+    #three-bg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .ocean-vignette {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(14, 165, 233, 0.14), transparent 55%),
+        linear-gradient(180deg, rgba(4, 19, 38, 0.48) 0%, rgba(4, 19, 38, 0.25) 45%, rgba(4, 19, 38, 0.85) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .app-layer {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Glassmorphism Cards */
+    .glass-panel {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    /* Gold & Ocean Action Buttons */
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 55%, #b45309 100%);
+      color: #0b132b;
+      font-weight: 800;
+      border: 1px solid rgba(254, 243, 199, 0.65);
+      box-shadow: 0 8px 25px rgba(245, 158, 11, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .btn-gold:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 12px 30px rgba(245, 158, 11, 0.5); }
+    .btn-gold:active { transform: translateY(1px) scale(0.98); }
+
+    .btn-ocean {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.85) 0%, rgba(12, 74, 110, 0.92) 100%);
+      color: #f8fafc;
+      font-weight: 700;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .btn-ocean:hover { transform: translateY(-2px); border-color: #fde68a; background: linear-gradient(135deg, rgba(8, 145, 178, 0.95) 0%, rgba(7, 89, 133, 0.98) 100%); }
+    .btn-ocean:active { transform: translateY(1px) scale(0.98); }
+
+    /* Screen Transitions */
+    .screen { display: none; animation: fadeInUp 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .screen.active { display: flex; flex-direction: column; flex: 1; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Floating Particle Coin / Reward */
+    @keyframes floatUpFade {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-60px) scale(1.3); }
+    }
+    .float-reward {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      font-weight: 800;
+      animation: floatUpFade 1.1s ease-out forwards;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(4, 19, 38, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.4); border-radius: 999px; }
+
+    /* World Map Pulse Nodes */
+    .port-node { cursor: pointer; transition: transform 0.2s ease; }
+    .port-node:hover { transform: scale(1.22); }
+    .ship-marker { transition: all 1.1s cubic-bezier(0.45, 0, 0.2, 1); }
+
+    /* Multiplayer Responsive Grids */
+    .mp-grid-duel { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+    .mp-grid-squad { display: grid; grid-template-columns: 1fr; gap: 0.65rem; }
+    @media (min-width: 768px) {
+      .mp-grid-duel { grid-template-columns: 1fr 1fr; }
+      .mp-grid-squad { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 1280px) {
+      .mp-grid-squad { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+    }
+
+    /* Character / Ship Selection Active Ring */
+    .selected-card {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55), 0 12px 28px rgba(245, 158, 11, 0.22) !important;
+      background: rgba(15, 42, 74, 0.92) !important;
+    }
+
+    /* Option Button Feedback */
+    .opt-btn { transition: all 0.16s ease; }
+    .opt-btn:hover:not(:disabled) { transform: translateX(3px); border-color: #38bdf8; }
+    .opt-correct { background: rgba(16, 185, 129, 0.28) !important; border-color: #10b981 !important; color: #ecfdf5 !important; }
+    .opt-wrong { background: rgba(239, 68, 68, 0.28) !important; border-color: #ef4444 !important; color: #fef2f2 !important; }
+  </style>
+</head>
+<body>
+  <!-- 3D Three.js Canvas -->
+  <canvas id="three-bg"></canvas>
+  <div class="ocean-vignette"></div>
+
+  <!-- Main App Container -->
+  <div class="app-layer">
+    <!-- Top Persistent Utility Bar -->
+    <header class="w-full px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 glass-panel border-x-0 border-t-0 rounded-none sticky top-0 z-40">
+      <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="goScreen('menu')">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 shadow-lg shrink-0">
+          <i class="fa-solid fa-compass text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="font-display text-xs sm:text-sm md:text-base font-black tracking-wider text-amber-300 truncate">
+            INTERNATIONAL TRADE ADVENTURE
+          </div>
+          <div class="text-[10px] sm:text-xs text-cyan-200/80 truncate" data-i18n="tagline">
+            Explore the World, Master Global Trade!
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Language Toggle -->
+        <button onclick="toggleLanguage()" id="btn-lang" class="px-2.5 py-1.5 rounded-lg btn-ocean text-xs flex items-center gap-1.5" title="Switch Language">
+          <i class="fa-solid fa-globe"></i>
+          <span id="lang-label">ID / EN</span>
+        </button>
+        <!-- Audio Mute/Unmute -->
+        <button onclick="toggleMute()" id="btn-mute" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg btn-ocean flex items-center justify-center text-xs sm:text-sm" title="Audio">
+          <i class="fa-solid fa-volume-high" id="mute-icon"></i>
+        </button>
+        <!-- Fullscreen Toggle (Top Right Mandatory) -->
+        <button onclick="toggleFullscreen()" id="btn-fullscreen" class="px-2.5 py-1.5 rounded-lg btn-gold text-[11px] sm:text-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-expand" id="fs-icon"></i>
+          <span class="hidden sm:inline" id="fs-label" data-i18n="fullscreen">FULL SCREEN</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 1: MAIN MENU                                       -->
+    <!-- ========================================================= -->
+    <main id="screen-menu" class="screen active items-center justify-center px-4 py-6 sm:py-10">
+      <div class="max-w-5xl w-full flex flex-col items-center text-center gap-5 sm:gap-7">
+        <!-- Cinematic Badge -->
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-panel border-amber-400/40 text-amber-300 text-xs font-bold tracking-widest uppercase">
+          <i class="fa-solid fa-ship"></i>
+          <span data-i18n="menu_badge">Game Pembelajaran IPS Kelas IX • 3D Interactive</span>
+        </div>
+
+        <!-- Hero Title -->
+        <div class="space-y-2">
+          <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-wide leading-tight text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
+            INTERNATIONAL TRADE<br />ADVENTURE
+          </h1>
+          <p class="text-cyan-100 text-sm sm:text-lg font-medium max-w-2xl mx-auto drop-shadow" data-i18n="tagline">
+            Explore the World, Master Global Trade!
+          </p>
+        </div>
+
+        <!-- Primary CTA -->
+        <div class="flex flex-wrap items-center justify-center gap-3 w-full max-w-md">
+          <button onclick="goScreen('mode')" class="btn-gold px-8 py-3.5 rounded-2xl text-base sm:text-lg tracking-wide flex items-center justify-center gap-3 w-full sm:w-auto">
+            <i class="fa-solid fa-play"></i>
+            <span data-i18n="btn_play">PLAY GAME</span>
+          </button>
+        </div>
+
+        <!-- Secondary Menu Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 w-full max-w-3xl">
+          <button onclick="openModal('modal-howto')" class="glass-panel hover:border-amber-300/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-map-location-dot text-2xl text-cyan-300"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_howto">HOW TO PLAY</span>
+          </button>
+          <button onclick="openModal('modal-objectives')" class="glass-panel hover:border-amber-300/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-bullseye text-2xl text-amber-300"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_objectives">LEARNING OBJECTIVES</span>
+          </button>
+          <button onclick="openLeaderboard()" class="glass-panel hover:border-amber-300/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-trophy text-2xl text-yellow-400"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_leaderboard">LEADERBOARD</span>
+          </button>
+          <button onclick="openModal('modal-developer')" class="glass-panel hover:border-amber-300/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-user-tie text-2xl text-emerald-300"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_developer">DEVELOPER PROFILE</span>
+          </button>
+          <button onclick="openModal('modal-settings')" class="glass-panel hover:border-amber-300/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-sliders text-2xl text-sky-300"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_settings">SETTINGS</span>
+          </button>
+          <button onclick="confirmExit()" class="glass-panel hover:border-rose-400/70 p-3.5 sm:p-4 rounded-2xl flex flex-col items-center gap-2 transition hover:-translate-y-1">
+            <i class="fa-solid fa-right-from-bracket text-2xl text-rose-400"></i>
+            <span class="text-xs sm:text-sm font-bold" data-i18n="btn_exit">EXIT GAME</span>
+          </button>
+        </div>
+
+        <!-- Day/Night & Saved Progress Footer Strip -->
+        <div class="glass-panel px-4 py-2 rounded-full text-xs text-cyan-100/90 flex flex-wrap items-center justify-center gap-4">
+          <span><i class="fa-solid fa-coins text-amber-400 mr-1"></i> <span data-i18n="lbl_total_coins">Koin Tersimpan</span>: <strong id="menu-coins">0</strong></span>
+          <span><i class="fa-solid fa-ship text-cyan-300 mr-1"></i> <span data-i18n="lbl_ships_unlocked">Kapal Terbuka</span>: <strong id="menu-ships">1/5</strong></span>
+          <button onclick="cycleTimeOfDay()" class="text-amber-300 hover:underline font-semibold">
+            <i class="fa-solid fa-sun mr-1"></i><span id="tod-label">Siang / Cerah</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 2: MODE SELECTION (SOLO / DUEL / SQUAD)            -->
+    <!-- ========================================================= -->
+    <section id="screen-mode" class="screen px-4 py-6 max-w-6xl mx-auto w-full">
+      <div class="flex items-center justify-between mb-6">
+        <button onclick="goScreen('menu')" class="btn-ocean px-4 py-2 rounded-xl text-sm flex items-center gap-2">
+          <i class="fa-solid fa-arrow-left"></i> <span data-i18n="btn_back">Kembali</span>
+        </button>
+        <h2 class="font-display text-xl sm:text-3xl font-black text-amber-300 text-center" data-i18n="mode_title">PILIH MODE PERMAINAN</h2>
+        <div class="w-20"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 flex-1 items-stretch">
+        <!-- SOLO MODE -->
+        <div onclick="selectMode('solo')" class="glass-panel rounded-3xl p-6 flex flex-col justify-between cursor-pointer hover:border-amber-400 transition hover:-translate-y-1.5 group">
+          <div class="space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-3xl text-white shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-user-astronaut"></i>
+            </div>
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-cyan-300">1 Player</span>
+              <h3 class="font-display text-2xl font-black text-white mt-1">SOLO MODE</h3>
+            </div>
+            <p class="text-sm text-slate-200/90 leading-relaxed" data-i18n="mode_solo_desc">
+              Petualangan penuh layar menjelajahi 7 kawasan dunia, menyelesaikan misi perdagangan, mengumpulkan komoditas, dan menjadi Master of Global Trade.
+            </p>
+          </div>
+          <div class="mt-6 btn-gold py-3 rounded-xl text-center text-sm" data-i18n="btn_select_mode">PILIH MODE</div>
+        </div>
+
+        <!-- DUEL MODE -->
+        <div onclick="selectMode('duel')" class="glass-panel rounded-3xl p-6 flex flex-col justify-between cursor-pointer hover:border-amber-400 transition hover:-translate-y-1.5 group">
+          <div class="space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-3xl text-slate-950 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-people-arrows"></i>
+            </div>
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Player 1 VS Player 2</span>
+              <h3 class="font-display text-2xl font-black text-white mt-1">DUEL MODE</h3>
+            </div>
+            <p class="text-sm text-slate-200/90 leading-relaxed" data-i18n="mode_duel_desc">
+              Layar terbagi menjadi 2 area pemain independen dalam satu perangkat. Berlomba menjawab tantangan IPS dengan skor, nyawa, dan progres masing-masing!
+            </p>
+          </div>
+          <div class="mt-6 btn-gold py-3 rounded-xl text-center text-sm" data-i18n="btn_select_mode">PILIH MODE</div>
+        </div>
+
+        <!-- SQUAD MODE -->
+        <div onclick="selectMode('squad')" class="glass-panel rounded-3xl p-6 flex flex-col justify-between cursor-pointer hover:border-amber-400 transition hover:-translate-y-1.5 group">
+          <div class="space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl text-slate-950 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-emerald-300">4 Players • Grid 2x2</span>
+              <h3 class="font-display text-2xl font-black text-white mt-1">SQUAD MODE</h3>
+            </div>
+            <p class="text-sm text-slate-200/90 leading-relaxed" data-i18n="mode_squad_desc">
+              SQUAD BATTLE – FOUR CAPTAINS, ONE WORLD! 4 area layar independen untuk kompetisi lokal seru antar kelompok atau teman sekelas.
+            </p>
+          </div>
+          <div class="mt-6 btn-gold py-3 rounded-xl text-center text-sm" data-i18n="btn_select_mode">PILIH MODE</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 3: CHARACTER & SHIP SELECTION                      -->
+    <!-- ========================================================= -->
+    <section id="screen-setup" class="screen px-4 py-5 max-w-6xl mx-auto w-full gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button onclick="goScreen('mode')" class="btn-ocean px-4 py-2 rounded-xl text-sm flex items-center gap-2">
+          <i class="fa-solid fa-arrow-left"></i> <span data-i18n="btn_back">Kembali</span>
+        </button>
+        <div class="text-center">
+          <h2 class="font-display text-lg sm:text-2xl font-black text-amber-300" data-i18n="setup_title">PILIH KARAKTER & KAPAL</h2>
+          <p class="text-xs text-cyan-200" id="setup-subtitle">Player 1</p>
+        </div>
+        <button onclick="confirmPlayerSetup()" class="btn-gold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2">
+          <span id="setup-next-label" data-i18n="btn_start_voyage">MULAI BERLAYAR</span>
+          <i class="fa-solid fa-anchor"></i>
+        </button>
+      </div>
+
+      <!-- Player Name Input -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-3">
+        <label class="text-xs sm:text-sm font-bold text-amber-300 shrink-0" data-i18n="lbl_captain_name">Nama Kapten:</label>
+        <input id="input-player-name" type="text" maxlength="20" placeholder="Kapten Nusantara"
+          class="w-full sm:max-w-xs px-4 py-2 rounded-xl bg-slate-900/80 border border-cyan-400/40 text-white text-sm focus:outline-none focus:border-amber-400" />
+        <div class="flex items-center gap-2 ml-auto text-xs text-cyan-200">
+          <i class="fa-solid fa-coins text-amber-400"></i>
+          <span data-i18n="lbl_total_coins">Koin Tersimpan</span>: <strong id="setup-coins" class="text-amber-300">0</strong>
+        </div>
+      </div>
+
+      <!-- Character Selection (8 Characters) -->
+      <div class="glass-panel rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm sm:text-base text-cyan-200 flex items-center gap-2">
+            <i class="fa-solid fa-user-check text-amber-400"></i>
+            <span data-i18n="lbl_choose_char">CHARACTER SELECTION (8 Penjelajah Dunia)</span>
+          </h3>
+        </div>
+        <div id="char-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Ship Selection (5 Ships) -->
+      <div class="glass-panel rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm sm:text-base text-cyan-200 flex items-center gap-2">
+            <i class="fa-solid fa-ship text-amber-400"></i>
+            <span data-i18n="lbl_choose_ship">SHIP SELECTION (5 Kapal Dagang)</span>
+          </h3>
+        </div>
+        <div id="ship-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 4: SOLO GAMEPLAY (MAP + VOYAGE + QUIZ)             -->
+    <!-- ========================================================= -->
+    <section id="screen-solo" class="screen px-3 sm:px-5 py-3 max-w-7xl mx-auto w-full gap-3">
+      <!-- Top Player HUD -->
+      <div class="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="solo-avatar" class="w-11 h-11 rounded-xl bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-2xl"></div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="solo-name" class="font-bold text-sm sm:text-base text-white">Kapten</span>
+              <span id="solo-ship-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">Ship</span>
+            </div>
+            <div class="text-[11px] text-amber-300 font-semibold" id="solo-stage-label">TAHAP 1 – DEPARTURE</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm font-bold">
+          <span class="px-3 py-1 rounded-xl bg-slate-900/70 border border-amber-400/30 text-amber-300"><i class="fa-solid fa-star mr-1"></i><span id="solo-score">0</span></span>
+          <span class="px-3 py-1 rounded-xl bg-slate-900/70 border border-yellow-400/30 text-yellow-300"><i class="fa-solid fa-coins mr-1"></i><span id="solo-coins">0</span></span>
+          <span class="px-3 py-1 rounded-xl bg-slate-900/70 border border-cyan-400/30 text-cyan-300"><i class="fa-solid fa-globe mr-1"></i><span id="solo-ports">0/12</span></span>
+          <span class="px-3 py-1 rounded-xl bg-slate-900/70 border border-emerald-400/30 text-emerald-300"><i class="fa-solid fa-fire mr-1"></i><span id="solo-streak">0</span>x</span>
+          <button onclick="goScreen('menu')" class="btn-ocean px-3 py-1.5 rounded-xl text-xs"><i class="fa-solid fa-house"></i></button>
+        </div>
+      </div>
+
+      <!-- Main Solo Grid: World Map + Active Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+        <!-- Interactive SVG World Map -->
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-cyan-200"><i class="fa-solid fa-map mr-1 text-amber-400"></i> <span data-i18n="lbl_world_map">PETA PETUALANGAN DUNIA (7 Kawasan)</span></span>
+            <span id="solo-current-loc" class="text-amber-300 font-semibold">Indonesia – Jakarta</span>
+          </div>
+          <div class="relative w-full aspect-[16/9] rounded-xl overflow-hidden bg-gradient-to-b from-[#072b49] via-[#06213a] to-[#041729] border border-cyan-400/25">
+            <svg id="world-map-svg" viewBox="0 0 1000 500" class="w-full h-full">
+              <!-- Subtle Latitude/Longitude Grid -->
+              <g stroke="rgba(56,189,248,0.12)" stroke-width="1">
+                <line x1="0" y1="125" x2="1000" y2="125" />
+                <line x1="0" y1="250" x2="1000" y2="250" stroke-dasharray="6,6" />
+                <line x1="0" y1="375" x2="1000" y2="375" />
+                <line x1="250" y1="0" x2="250" y2="500" />
+                <line x1="500" y1="0" x2="500" y2="500" />
+                <line x1="750" y1="0" x2="750" y2="500" />
+              </g>
+              <!-- Stylized Continents (7 Regions) -->
+              <g fill="#0e4a5f" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.2">
+                <!-- North America -->
+                <path d="M90,75 L255,60 L290,140 L240,210 L175,215 L140,175 L85,130 Z" />
+                <!-- South America -->
+                <path d="M235,245 L305,255 L340,335 L295,430 L260,415 L240,320 Z" />
+                <!-- Europe -->
+                <path d="M445,75 L555,70 L565,140 L485,155 L440,130 Z" />
+                <!-- Africa -->
+                <path d="M450,175 L560,170 L605,240 L570,355 L505,370 L455,270 Z" />
+                <!-- Asia -->
+                <path d="M565,65 L830,65 L875,165 L785,235 L700,245 L625,205 L565,145 Z" />
+                <!-- Indonesia Archipelago -->
+                <path d="M745,260 L820,262 L835,282 L750,280 Z" fill="#10b981" fill-opacity="0.7" />
+                <!-- Australia & Oceania -->
+                <path d="M775,315 L890,310 L905,385 L815,395 L770,360 Z" />
+                <!-- Antarctica (Exploration Zone) -->
+                <path d="M180,468 L820,468 L790,492 L210,492 Z" fill="#cbd5e1" fill-opacity="0.32" stroke="#e2e8f0" />
+              </g>
+              <!-- Route Lines Container -->
+              <g id="map-routes" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,5" stroke-opacity="0.55" fill="none"></g>
+              <!-- Port Nodes Container -->
+              <g id="map-ports"></g>
+              <!-- Moving Ship Marker -->
+              <g id="map-ship" class="ship-marker" transform="translate(760, 270)">
+                <circle r="14" fill="rgba(245,158,11,0.3)" />
+                <text text-anchor="middle" y="6" font-size="18">🚢</text>
+              </g>
+            </svg>
+          </div>
+          <!-- Commodity Shelf -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="text-slate-300 font-semibold mr-1" data-i18n="lbl_commodities">Komoditas:</span>
+            <div id="solo-commodities" class="flex flex-wrap gap-1.5">
+              <span class="text-slate-400 italic" data-i18n="lbl_none_yet">Belum ada</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Quiz / Port Challenge Panel -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div id="solo-panel-content" class="space-y-3 flex-1 flex flex-col justify-between">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 5: MULTIPLAYER (DUEL 2P & SQUAD 4P)                -->
+    <!-- ========================================================= -->
+    <section id="screen-multi" class="screen px-2 sm:px-4 py-2 max-w-[1600px] mx-auto w-full gap-2">
+      <div class="glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="font-display text-sm sm:text-lg font-black text-amber-300" id="mp-header-title">DUEL MODE</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/30" id="mp-round-label">Ronde 1/8</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="restartCurrentGame()" class="btn-ocean px-3 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-rotate-right mr-1"></i> <span data-i18n="btn_restart">Ulangi</span></button>
+          <button onclick="goScreen('menu')" class="btn-ocean px-3 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-house"></i></button>
+        </div>
+      </div>
+
+      <!-- Dynamic Split-Screen Grid (2 for Duel, 2x2 for Squad) -->
+      <div id="mp-grid" class="mp-grid-duel flex-1"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 6: VICTORY / FINAL RESULT                          -->
+    <!-- ========================================================= -->
+    <section id="screen-victory" class="screen items-center justify-center px-4 py-6">
+      <div class="max-w-3xl w-full glass-panel rounded-3xl p-6 sm:p-8 text-center space-y-5 border-amber-400/50">
+        <div class="text-5xl sm:text-6xl">🏆⛵🌅</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-amber-300" data-i18n="vic_badge">Ekspedisi Selesai</p>
+          <h2 class="font-display text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 mt-1">
+            CONGRATULATIONS, GLOBAL TRADE MASTER!
+          </h2>
+        </div>
+
+        <div id="victory-rank-badge" class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-gradient-to-r from-amber-500/30 to-yellow-500/30 border border-amber-300 text-amber-200 font-black text-sm sm:text-base">
+          Platinum Global Trader
+        </div>
+
+        <div id="victory-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left"></div>
+
+        <div id="victory-mp-standings" class="hidden space-y-2 text-left"></div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button onclick="restartCurrentGame()" class="btn-gold px-6 py-3 rounded-xl text-sm flex items-center gap-2">
+            <i class="fa-solid fa-rotate-right"></i> <span data-i18n="btn_play_again">MAIN LAGI</span>
+          </button>
+          <button onclick="openLeaderboard()" class="btn-ocean px-6 py-3 rounded-xl text-sm flex items-center gap-2">
+            <i class="fa-solid fa-trophy"></i> <span data-i18n="btn_leaderboard">LEADERBOARD</span>
+          </button>
+          <button onclick="goScreen('menu')" class="btn-ocean px-6 py-3 rounded-xl text-sm flex items-center gap-2">
+            <i class="fa-solid fa-house"></i> <span data-i18n="btn_home">MENU UTAMA</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS (NO alert() OR confirm())                          -->
+  <!-- ========================================================= -->
+  <!-- Generic Modal Wrapper -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4" onclick="closeAllModals(event)">
+    <!-- How To Play -->
+    <div id="modal-howto" class="modal-card hidden glass-panel rounded-3xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-black text-amber-300" data-i18n="btn_howto">HOW TO PLAY</h3>
+        <button onclick="closeAllModals()" class="w-8 h-8 rounded-lg btn-ocean"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <ol class="space-y-2.5 text-sm text-slate-200 list-decimal pl-5 leading-relaxed" id="howto-list"></ol>
+    </div>
+
+    <!-- Learning Objectives -->
+    <div id="modal-objectives" class="modal-card hidden glass-panel rounded-3xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-black text-amber-300" data-i18n="btn_objectives">LEARNING OBJECTIVES</h3>
+        <button onclick="closeAllModals()" class="w-8 h-8 rounded-lg btn-ocean"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 rounded-2xl bg-cyan-950/60 border border-cyan-400/30 text-sm text-cyan-100 leading-relaxed">
+        <strong class="text-amber-300 block mb-1" data-i18n="obj_main_lbl">Tujuan Pembelajaran Utama:</strong>
+        <span data-i18n="obj_main_text">Menganalisis Dinamika Perdagangan Internasional dan Ketahanan Ekonomi Nasional Berbasis Kearifan Lokal.</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-200">
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700"><strong class="text-amber-300">1.</strong> Hakikat & Faktor Pendorong Perdagangan Internasional</div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700"><strong class="text-amber-300">2.</strong> Perbedaan Perdagangan Dalam Negeri & Internasional</div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700"><strong class="text-amber-300">3.</strong> Kebijakan Perdagangan Internasional (Tarif, Kuota, Subsidi, Dumping)</div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700"><strong class="text-amber-300">4.</strong> Neraca Perdagangan & Devisa Negara</div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700 sm:col-span-2"><strong class="text-amber-300">5.</strong> Strategi Penguatan Produk Lokal & HOTS dalam Pasar Global</div>
+      </div>
+    </div>
+
+    <!-- Developer Profile -->
+    <div id="modal-developer" class="modal-card hidden glass-panel rounded-3xl max-w-lg w-full p-6 space-y-5 text-center border-amber-400/40" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-black text-amber-300" data-i18n="btn_developer">DEVELOPER PROFILE</h3>
+        <button onclick="closeAllModals()" class="w-8 h-8 rounded-lg btn-ocean"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex flex-col items-center gap-3">
+        <div class="w-28 h-28 rounded-full p-1 bg-gradient-to-br from-amber-300 via-yellow-500 to-cyan-400 shadow-xl">
+          <img id="dev-photo" src="https://placehold.co/300x300/0b3954/fde68a?text=PH"
+            onerror="this.src='https://placehold.co/300x300/0b3954/fde68a?text=PH'"
+            alt="Pipit Haryadi, S.Pd."
+            class="w-full h-full object-cover rounded-full bg-slate-800" />
+        </div>
+        <div>
+          <h4 class="font-display text-xl font-black text-white">PIPIT HARYADI, S.Pd.</h4>
+          <p class="text-sm font-semibold text-cyan-300">Guru Ilmu Pengetahuan Sosial (IPS)</p>
+          <p class="text-xs text-amber-300/90 font-medium">SMP Negeri 3 Wates</p>
+        </div>
+      </div>
+      <blockquote class="p-4 rounded-2xl bg-slate-900/65 border border-cyan-400/25 text-sm italic text-slate-200 leading-relaxed">
+        "Belajar menjadi petualangan, pengetahuan menjadi kekuatan, dan kreativitas menjadi jalan menuju masa depan."
+      </blockquote>
+      <p class="text-[11px] text-slate-400">
+        Ganti foto profil asli Anda dengan mengunggah file gambar di sini (disimpan otomatis di browser Anda):
+      </p>
+      <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-ocean text-xs cursor-pointer">
+        <i class="fa-solid fa-camera"></i>
+        <span>Unggah Foto Profil Asli</span>
+        <input type="file" accept="image/*" class="hidden" onchange="uploadDevPhoto(event)" />
+      </label>
+    </div>
+
+    <!-- Leaderboard -->
+    <div id="modal-leaderboard" class="modal-card hidden glass-panel rounded-3xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-black text-amber-300" data-i18n="btn_leaderboard">LEADERBOARD</h3>
+        <button onclick="closeAllModals()" class="w-8 h-8 rounded-lg btn-ocean"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="leaderboard-list" class="space-y-2"></div>
+    </div>
+
+    <!-- Settings -->
+    <div id="modal-settings" class="modal-card hidden glass-panel rounded-3xl max-w-md w-full p-6 space-y-5" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-black text-amber-300" data-i18n="btn_settings">SETTINGS</h3>
+        <button onclick="closeAllModals()" class="w-8 h-8 rounded-lg btn-ocean"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div class="space-y-1.5">
+          <div class="flex justify-between"><span><i class="fa-solid fa-music mr-1 text-cyan-300"></i> Background Music (BGM)</span><span id="bgm-vol-txt">50%</span></div>
+          <input type="range" min="0" max="100" value="50" oninput="setBgmVolume(this.value)" class="w-full accent-amber-400" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between"><span><i class="fa-solid fa-volume-high mr-1 text-amber-300"></i> Sound Effects (SFX)</span><span id="sfx-vol-txt">70%</span></div>
+          <input type="range" min="0" max="100" value="70" oninput="setSfxVolume(this.value)" class="w-full accent-amber-400" />
+        </div>
+        <button onclick="cycleTimeOfDay()" class="w-full btn-ocean py-2.5 rounded-xl flex items-center justify-center gap-2">
+          <i class="fa-solid fa-cloud-sun"></i>
+          <span>Suasana Langit: <strong id="settings-tod">Siang</strong></span>
+        </button>
+        <button onclick="resetProgress()" class="w-full py-2.5 rounded-xl bg-rose-900/60 hover:bg-rose-800 border border-rose-500/40 text-rose-100 text-xs font-bold">
+          <i class="fa-solid fa-trash mr-1"></i> Reset Progres Tersimpan
+        </button>
+      </div>
+    </div>
+
+    <!-- Custom Confirm Exit -->
+    <div id="modal-exit" class="modal-card hidden glass-panel rounded-3xl max-w-sm w-full p-6 text-center space-y-4" onclick="event.stopPropagation()">
+      <div class="text-4xl">⚓</div>
+      <h3 class="font-display text-lg font-black text-amber-300" data-i18n="exit_title">Keluar Permainan?</h3>
+      <p class="text-sm text-slate-200" data-i18n="exit_desc">Progres koin dan kapal Anda sudah tersimpan otomatis di browser ini.</p>
+      <div class="flex gap-3 justify-center">
+        <button onclick="closeAllModals()" class="btn-ocean px-5 py-2.5 rounded-xl text-sm" data-i18n="btn_cancel">Batal</button>
+        <button onclick="closeAllModals(); showToast('Terima kasih telah bermain International Trade Adventure!');" class="btn-gold px-5 py-2.5 rounded-xl text-sm" data-i18n="btn_confirm_exit">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden glass-panel border-amber-400/50 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-amber-200 shadow-2xl"></div>
+
+  <script>
+    /* =====================================================================
+       1. TRANSLATION DICTIONARY (ID / EN BILINGUAL)
+    ===================================================================== */
+    const I18N = {
+      id: {
+        tagline: "Explore the World, Master Global Trade!",
+        menu_badge: "Game Pembelajaran IPS Kelas IX • 3D Interactive",
+        fullscreen: "FULL SCREEN",
+        exit_fullscreen: "EXIT FULL SCREEN",
+        btn_play: "PLAY GAME",
+        btn_howto: "HOW TO PLAY",
+        btn_objectives: "LEARNING OBJECTIVES",
+        btn_leaderboard: "LEADERBOARD",
+        btn_developer: "DEVELOPER PROFILE",
+        btn_settings: "SETTINGS",
+        btn_exit: "EXIT GAME",
+        btn_back: "Kembali",
+        btn_select_mode: "PILIH MODE",
+        btn_start_voyage: "MULAI BERLAYAR",
+        btn_next_player: "PEMAIN BERIKUTNYA",
+        btn_restart: "Ulangi",
+        btn_play_again: "MAIN LAGI",
+        btn_home: "MENU UTAMA",
+        btn_cancel: "Batal",
+        btn_confirm_exit: "Ya, Keluar",
+        lbl_total_coins: "Koin Tersimpan",
+        lbl_ships_unlocked: "Kapal Terbuka",
+        mode_title: "PILIH MODE PERMAINAN",
+        mode_solo_desc: "Petualangan penuh layar menjelajahi 7 kawasan dunia, menyelesaikan misi perdagangan, mengumpulkan komoditas, dan menjadi Master of Global Trade.",
+        mode_duel_desc: "Layar terbagi menjadi 2 area pemain independen dalam satu perangkat. Berlomba menjawab tantangan IPS dengan skor, nyawa, dan progres masing-masing!",
+        mode_squad_desc: "SQUAD BATTLE – FOUR CAPTAINS, ONE WORLD! 4 area layar independen untuk kompetisi lokal seru antar kelompok atau teman sekelas.",
+        setup_title: "PILIH KARAKTER & KAPAL",
+        lbl_captain_name: "Nama Kapten:",
+        lbl_choose_char: "CHARACTER SELECTION (8 Penjelajah Dunia)",
+        lbl_choose_ship: "SHIP SELECTION (5 Kapal Dagang)",
+        lbl_world_map: "PETA PETUALANGAN DUNIA (7 Kawasan)",
+        lbl_commodities: "Komoditas:",
+        lbl_none_yet: "Belum ada",
+        obj_main_lbl: "Tujuan Pembelajaran Utama:",
+        obj_main_text: "Menganalisis Dinamika Perdagangan Internasional dan Ketahanan Ekonomi Nasional Berbasis Kearifan Lokal.",
+        vic_badge: "Ekspedisi Selesai",
+        exit_title: "Keluar Permainan?",
+        exit_desc: "Progres koin dan kapal Anda sudah tersimpan otomatis di browser ini."
+      },
+      en: {
+        tagline: "Explore the World, Master Global Trade!",
+        menu_badge: "Grade 9 Social Studies Educational Game • 3D Interactive",
+        fullscreen: "FULL SCREEN",
+        exit_fullscreen: "EXIT FULL SCREEN",
+        btn_play: "PLAY GAME",
+        btn_howto: "HOW TO PLAY",
+        btn_objectives: "LEARNING OBJECTIVES",
+        btn_leaderboard: "LEADERBOARD",
+        btn_developer: "DEVELOPER PROFILE",
+        btn_settings: "SETTINGS",
+        btn_exit: "EXIT GAME",
+        btn_back: "Back",
+        btn_select_mode: "SELECT MODE",
+        btn_start_voyage: "START VOYAGE",
+        btn_next_player: "NEXT PLAYER",
+        btn_restart: "Restart",
+        btn_play_again: "PLAY AGAIN",
+        btn_home: "MAIN MENU",
+        btn_cancel: "Cancel",
+        btn_confirm_exit: "Yes, Exit",
+        lbl_total_coins: "Saved Coins",
+        lbl_ships_unlocked: "Ships Unlocked",
+        mode_title: "SELECT GAME MODE",
+        mode_solo_desc: "Full-screen voyage exploring 7 world regions, completing trade missions, collecting commodities, and becoming Master of Global Trade.",
+        mode_duel_desc: "Split-screen 2 independent player areas on one device. Compete in social studies trade challenges with separate scores, lives, and progress!",
+        mode_squad_desc: "SQUAD BATTLE – FOUR CAPTAINS, ONE WORLD! 4 independent UI panels for exciting local multiplayer competition.",
+        setup_title: "CHOOSE CHARACTER & SHIP",
+        lbl_captain_name: "Captain Name:",
+        lbl_choose_char: "CHARACTER SELECTION (8 World Explorers)",
+        lbl_choose_ship: "SHIP SELECTION (5 Merchant Ships)",
+        lbl_world_map: "INTERACTIVE WORLD MAP (7 Regions)",
+        lbl_commodities: "Commodities:",
+        lbl_none_yet: "None yet",
+        obj_main_lbl: "Main Learning Objective:",
+        obj_main_text: "Analyze the Dynamics of International Trade and National Economic Resilience Based on Local Wisdom.",
+        vic_badge: "Expedition Complete",
+        exit_title: "Exit Game?",
+        exit_desc: "Your coins and unlocked ships are automatically saved in this browser."
+      }
+    };
+
+    const HOWTO_TEXT = {
+      id: [
+        "Pilih mode permainan: <b>SOLO (1 pemain)</b>, <b>DUEL (2 pemain)</b>, atau <b>SQUAD (4 pemain)</b>.",
+        "Pilih karakter penjelajah dan kapal dagang favorit Anda. Kapal baru dapat dibuka dengan koin reward.",
+        "Pada Mode Solo, klik pelabuhan di peta dunia untuk berlayar dari <b>Indonesia</b> menuju berbagai benua.",
+        "Jawab pertanyaan IPS tentang perdagangan internasional saat berlayar dan singgah di pelabuhan.",
+        "Setiap jawaban benar memberikan <b>+100 poin</b>, koin, EXP, dan bonus beruntun (streak).",
+        "Jawaban salah akan menampilkan penjelasan edukatif agar Anda memahami konsep yang benar.",
+        "Selesaikan seluruh misi untuk meraih gelar <b>Platinum Global Trader</b>!"
+      ],
+      en: [
+        "Choose a game mode: <b>SOLO (1 player)</b>, <b>DUEL (2 players)</b>, or <b>SQUAD (4 players)</b>.",
+        "Pick your explorer character and merchant ship. Unlock advanced ships using earned coins.",
+        "In Solo Mode, click ports on the world map to sail from <b>Indonesia</b> across continents.",
+        "Answer international trade questions while sailing and arriving at each trade port.",
+        "Each correct answer awards <b>+100 points</b>, gold coins, EXP, and streak bonuses.",
+        "Wrong answers display a short educational explanation so you learn the right concept.",
+        "Complete all missions to earn the <b>Platinum Global Trader</b> rank!"
+      ]
+    };
+
+    let currentLang = "id";
+
+    function applyTranslations() {
+      const dict = I18N[currentLang];
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.getElementById("lang-label").textContent = currentLang === "id" ? "ID 🇮🇩" : "EN 🇬🇧";
+      const howto = document.getElementById("howto-list");
+      howto.innerHTML = HOWTO_TEXT[currentLang].map(t => `<li>${t}</li>`).join("");
+      updateFullscreenLabel();
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "id" ? "en" : "id";
+      playSfx("click");
+      applyTranslations();
+      showToast(currentLang === "id" ? "Bahasa diubah ke Bahasa Indonesia" : "Language switched to English");
+    }
+
+    /* =====================================================================
+       2. WEB AUDIO API (BGM + SFX)
+    ===================================================================== */
+    let audioCtx = null;
+    let isMuted = false;
+    let bgmVolume = 0.5;
+    let sfxVolume = 0.7;
+    let bgmInterval = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freq, duration = 0.15, type = "sine", vol = 0.2) {
+      if (isMuted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol * sfxVolume, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSfx(kind) {
+      ensureAudio();
+      if (isMuted) return;
+      if (kind === "click") playTone(520, 0.08, "triangle", 0.15);
+      if (kind === "correct") {
+        playTone(523.25, 0.14, "triangle", 0.25);
+        setTimeout(() => playTone(659.25, 0.14, "triangle", 0.25), 90);
+        setTimeout(() => playTone(783.99, 0.24, "triangle", 0.28), 180);
+      }
+      if (kind === "wrong") {
+        playTone(220, 0.18, "sawtooth", 0.18);
+        setTimeout(() => playTone(165, 0.26, "sawtooth", 0.16), 130);
+      }
+      if (kind === "coin") {
+        playTone(987.77, 0.09, "sine", 0.2);
+        setTimeout(() => playTone(1318.5, 0.18, "sine", 0.22), 70);
+      }
+      if (kind === "bell") {
+        playTone(880, 0.45, "sine", 0.16);
+      }
+      if (kind === "victory") {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => playTone(n, 0.35, "triangle", 0.25), i * 130));
+      }
+    }
+
+    function startBgmLoop() {
+      if (bgmInterval) return;
+      const melody = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 392.0];
+      let step = 0;
+      bgmInterval = setInterval(() => {
+        if (isMuted || !audioCtx || bgmVolume <= 0) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(melody[step % melody.length], audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.035 * bgmVolume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0005, audioCtx.currentTime + 0.75);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.8);
+        step++;
+      }, 900);
+    }
+
+    function toggleMute() {
+      ensureAudio();
+      isMuted = !isMuted;
+      document.getElementById("mute-icon").className = isMuted ? "fa-solid fa-volume-xmark text-rose-400" : "fa-solid fa-volume-high";
+      if (!isMuted) startBgmLoop();
+    }
+    function setBgmVolume(val) { bgmVolume = val / 100; document.getElementById("bgm-vol-txt").textContent = val + "%"; ensureAudio(); startBgmLoop(); }
+    function setSfxVolume(val) { sfxVolume = val / 100; document.getElementById("sfx-vol-txt").textContent = val + "%"; }
+
+    /* =====================================================================
+       3. FULLSCREEN API
+    ===================================================================== */
+    function toggleFullscreen() {
+      playSfx("click");
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+    function updateFullscreenLabel() {
+      const active = !!document.fullscreenElement;
+      document.getElementById("fs-icon").className = active ? "fa-solid fa-compress" : "fa-solid fa-expand";
+      document.getElementById("fs-label").textContent = active ? I18N[currentLang].exit_fullscreen : I18N[currentLang].fullscreen;
+    }
+    document.addEventListener("fullscreenchange", updateFullscreenLabel);
+
+    /* =====================================================================
+       4. GAME DATA: CHARACTERS (8), SHIPS (5), PORTS (12), QUESTIONS (30)
+    ===================================================================== */
+    const CHARACTERS = [
+      { id: "c1", name: "Raka Nusantara", avatar: "🧑‍✈️", origin: "Indonesia" },
+      { id: "c2", name: "Siti Aminah", avatar: "👩‍✈️", origin: "Indonesia" },
+      { id: "c3", name: "Kenji Sato", avatar: "🧑‍💼", origin: "Japan" },
+      { id: "c4", name: "Mei Ling", avatar: "👩‍💼", origin: "China" },
+      { id: "c5", name: "Lucas Vance", avatar: "🧔", origin: "Germany" },
+      { id: "c6", name: "Amara Okafor", avatar: "👩🏾", origin: "South Africa" },
+      { id: "c7", name: "Carlos Silva", avatar: "🧑🏽", origin: "Brazil" },
+      { id: "c8", name: "Elena Brooks", avatar: "👱‍♀️", origin: "Australia" }
+    ];
+
+    const SHIPS = [
+      { id: "s1", name: "Classic Merchant Ship", icon: "⛵", speed: 70, cargo: 60, durability: 75, cost: 0 },
+      { id: "s2", name: "Modern Cargo Ship", icon: "🚢", speed: 80, cargo: 85, durability: 82, cost: 300 },
+      { id: "s3", name: "Container Vessel", icon: "⛴️", speed: 78, cargo: 98, durability: 90, cost: 600 },
+      { id: "s4", name: "Luxury Trade Ship", icon: "🛳️", speed: 92, cargo: 80, durability: 88, cost: 900 },
+      { id: "s5", name: "Advanced Explorer Ship", icon: "🚀", speed: 99, cargo: 95, durability: 99, cost: 1200 }
+    ];
+
+    const PORTS = [
+      { id: "idn", country: "Indonesia", city: "Jakarta", region: "Asia", x: 760, y: 270, commodity: "☕ Kopi & Batik", stage: "TAHAP 1 – DEPARTURE" },
+      { id: "sgp", country: "Singapura", city: "Singapore", region: "Asia", x: 745, y: 252, commodity: "⚙️ Elektronik", stage: "TAHAP 2 – OCEAN JOURNEY" },
+      { id: "jpn", country: "Jepang", city: "Tokyo", region: "Asia", x: 852, y: 150, commodity: "🤖 Robotika", stage: "TAHAP 2 – OCEAN JOURNEY" },
+      { id: "chn", country: "Tiongkok", city: "Shanghai", region: "Asia", x: 805, y: 162, commodity: "🧵 Tekstil & Teh", stage: "TAHAP 3 – PORT CHALLENGE" },
+      { id: "ind", country: "India", city: "Mumbai", region: "Asia", x: 675, y: 205, commodity: "🌶️ Rempah", stage: "TAHAP 3 – PORT CHALLENGE" },
+      { id: "egy", country: "Mesir", city: "Alexandria", region: "Afrika", x: 548, y: 185, commodity: "🏺 Kapas & Kurma", stage: "TAHAP 3 – PORT CHALLENGE" },
+      { id: "deu", country: "Jerman", city: "Hamburg", region: "Eropa", x: 495, y: 105, commodity: "🏭 Mesin Industri", stage: "TAHAP 4 – TRADE MISSION" },
+      { id: "nld", country: "Belanda", city: "Rotterdam", region: "Eropa", x: 472, y: 112, commodity: "🌷 Logistik Pelabuhan", stage: "TAHAP 4 – TRADE MISSION" },
+      { id: "zaf", country: "Afrika Selatan", city: "Cape Town", region: "Afrika", x: 525, y: 350, commodity: "💎 Mineral & Emas", stage: "TAHAP 4 – TRADE MISSION" },
+      { id: "usa", country: "Amerika Serikat", city: "New York", region: "Amerika Utara", x: 245, y: 145, commodity: "💻 Teknologi", stage: "TAHAP 5 – GLOBAL TRADE CHALLENGE" },
+      { id: "bra", country: "Brasil", city: "Santos", region: "Amerika Selatan", x: 315, y: 335, commodity: "🫘 Kedelai & Kakao", stage: "TAHAP 5 – GLOBAL TRADE CHALLENGE" },
+      { id: "aus", country: "Australia", city: "Sydney", region: "Australia & Oseania", x: 882, y: 365, commodity: "🥩 Daging & Wol", stage: "TAHAP 6 – FINAL MISSION" }
+    ];
+
+    const QUESTION_BANK = [
+      // MATERI 1
+      { m: "M1", d: "Mudah", q: "Apa yang dimaksud dengan perdagangan internasional?", opts: ["Kegiatan jual beli dalam satu desa.", "Kegiatan pertukaran barang dan jasa antarnegara.", "Kegiatan produksi dalam satu perusahaan.", "Kegiatan distribusi dalam satu kota."], a: 1, exp: "Perdagangan internasional adalah kegiatan pertukaran barang dan jasa yang dilakukan antarnegara." },
+      { m: "M1", d: "Mudah", q: "Faktor utama yang mendorong terjadinya perdagangan internasional adalah ...", opts: ["Kesamaan seluruh sumber daya alam.", "Perbedaan potensi dan sumber daya antarnegara.", "Larangan melakukan ekspor.", "Tidak adanya kebutuhan masyarakat."], a: 1, exp: "Perbedaan sumber daya alam, teknologi, dan kemampuan produksi mendorong negara saling berdagang." },
+      { m: "M1", d: "Mudah", q: "Indonesia mengekspor hasil perkebunan ke negara lain karena ...", opts: ["Memiliki potensi sumber daya perkebunan.", "Tidak membutuhkan hasil perkebunan.", "Semua negara memiliki hasil yang sama.", "Tidak memiliki kegiatan produksi."], a: 0, exp: "Indonesia unggul di sektor perkebunan sehingga mampu memenuhi pasar dalam negeri sekaligus ekspor." },
+      { m: "M1", d: "Sedang", q: "Negara yang memiliki teknologi lebih maju dapat melakukan perdagangan internasional karena ...", opts: ["Tidak membutuhkan negara lain.", "Memiliki keunggulan dalam produksi tertentu.", "Tidak memerlukan tenaga kerja.", "Tidak melakukan kegiatan ekspor."], a: 1, exp: "Keunggulan teknologi menghasilkan produk bernilai tambah tinggi untuk diekspor." },
+      { m: "M1", d: "Mudah", q: "Manfaat perdagangan internasional bagi masyarakat adalah ...", opts: ["Mengurangi seluruh pilihan barang.", "Memperluas pilihan barang dan memenuhi kebutuhan.", "Menghilangkan kegiatan produksi.", "Menghentikan kegiatan ekonomi."], a: 1, exp: "Masyarakat dapat menikmati beragam barang yang mungkin tidak diproduksi di dalam negeri." },
+      // MATERI 2
+      { m: "M2", d: "Mudah", q: "Perdagangan dalam negeri berlangsung antara ...", opts: ["Penduduk dari dua negara.", "Wilayah-wilayah dalam satu negara.", "Negara-negara di seluruh dunia.", "Dua benua berbeda."], a: 1, exp: "Perdagangan dalam negeri terjadi antarwilayah dalam batas satu negara dengan mata uang yang sama." },
+      { m: "M2", d: "Mudah", q: "Salah satu ciri perdagangan internasional adalah ...", opts: ["Tidak melibatkan perbedaan mata uang.", "Melibatkan hubungan ekonomi antarnegara.", "Tidak memerlukan transportasi.", "Tidak memiliki aturan perdagangan."], a: 1, exp: "Perdagangan internasional melintasi batas negara sehingga melibatkan hubungan ekonomi antarnegara." },
+      { m: "M2", d: "Mudah", q: "Kegiatan menjual kopi Indonesia ke Jepang disebut ...", opts: ["Impor.", "Distribusi lokal.", "Ekspor.", "Konsumsi."], a: 2, exp: "Ekspor adalah kegiatan menjual barang atau jasa dari dalam negeri ke luar negeri." },
+      { m: "M2", d: "Mudah", q: "Indonesia membeli mesin produksi dari Jerman. Kegiatan tersebut disebut ...", opts: ["Ekspor.", "Impor.", "Produksi.", "Konsumsi domestik."], a: 1, exp: "Impor adalah kegiatan membeli barang atau jasa dari luar negeri untuk kebutuhan dalam negeri." },
+      { m: "M2", d: "Sedang", q: "Salah satu tantangan perdagangan internasional adalah ...", opts: ["Perbedaan mata uang dan kebijakan antarnegara.", "Tidak adanya kebutuhan pasar.", "Semua barang memiliki harga sama.", "Tidak adanya transportasi."], a: 0, exp: "Kurs mata uang, tarif, dan regulasi tiap negara menjadi tantangan tersendiri dalam perdagangan global." },
+      // MATERI 3
+      { m: "M3", d: "Sedang", q: "Kebijakan tarif dalam perdagangan internasional merupakan ...", opts: ["Bantuan pemerintah kepada produsen.", "Pajak atas barang yang diperdagangkan lintas negara.", "Larangan seluruh kegiatan ekspor.", "Penetapan harga oleh konsumen."], a: 1, exp: "Tarif adalah bea/pajak yang dikenakan atas barang impor atau ekspor lintas negara." },
+      { m: "M3", d: "Sedang", q: "Kebijakan kuota impor bertujuan untuk ...", opts: ["Membatasi jumlah barang impor.", "Meningkatkan seluruh impor tanpa batas.", "Menghapus produksi lokal.", "Menghilangkan perdagangan domestik."], a: 0, exp: "Kuota membatasi volume barang impor agar produsen dalam negeri tetap terlindungi." },
+      { m: "M3", d: "Sedang", q: "Subsidi pemerintah kepada produsen lokal bertujuan untuk ...", opts: ["Meningkatkan kemampuan dan daya saing produsen.", "Menghentikan kegiatan produksi.", "Mengurangi kualitas barang.", "Melarang kegiatan ekspor."], a: 0, exp: "Subsidi membantu menurunkan biaya produksi sehingga produk lokal lebih kompetitif." },
+      { m: "M3", d: "Sedang", q: "Tujuan praktik dumping dalam perdagangan internasional dapat berupa ...", opts: ["Memperluas penguasaan pasar luar negeri.", "Menghentikan seluruh perdagangan.", "Mengurangi jumlah konsumen.", "Menghapus kegiatan ekspor."], a: 0, exp: "Dumping menjual barang lebih murah di luar negeri untuk memperluas pangsa pasar." },
+      { m: "M3", d: "Sedang", q: "Jika pemerintah mengenakan tarif impor pada produk tertentu, salah satu dampak yang mungkin terjadi adalah ...", opts: ["Harga barang impor menjadi lebih tinggi.", "Semua produk menjadi gratis.", "Tidak ada perubahan biaya impor.", "Seluruh barang lokal berhenti diproduksi."], a: 0, exp: "Pajak impor meningkatkan biaya sehingga harga jual barang impor cenderung naik." },
+      // MATERI 4
+      { m: "M4", d: "Sedang", q: "Neraca perdagangan merupakan catatan perbandingan antara ...", opts: ["Jumlah penduduk dan tenaga kerja.", "Nilai ekspor dan impor barang.", "Pendapatan dan pengeluaran rumah tangga.", "Produksi dan konsumsi sekolah."], a: 1, exp: "Neraca perdagangan membandingkan total nilai ekspor dan impor suatu negara dalam periode tertentu." },
+      { m: "M4", d: "Mudah", q: "Jika nilai ekspor lebih besar daripada nilai impor, negara mengalami ...", opts: ["Defisit perdagangan.", "Surplus perdagangan.", "Inflasi otomatis.", "Kerugian produksi."], a: 1, exp: "Ekspor > Impor menghasilkan surplus neraca perdagangan." },
+      { m: "M4", d: "Mudah", q: "Jika nilai impor lebih besar daripada nilai ekspor, kondisi tersebut disebut ...", opts: ["Surplus.", "Defisit.", "Investasi.", "Subsidi."], a: 1, exp: "Impor > Ekspor menyebabkan defisit neraca perdagangan." },
+      { m: "M4", d: "Sedang", q: "Devisa dapat diperoleh negara melalui ...", opts: ["Kegiatan ekspor dan jasa internasional.", "Kegiatan konsumsi rumah tangga saja.", "Kegiatan belajar di sekolah.", "Pengeluaran pemerintah saja."], a: 0, exp: "Ekspor barang, pariwisata, dan jasa luar negeri menjadi sumber utama devisa." },
+      { m: "M4", d: "Sedang", q: "Salah satu manfaat devisa bagi negara adalah ...", opts: ["Membiayai kebutuhan transaksi internasional.", "Menghapus seluruh pajak.", "Menghilangkan kegiatan ekspor.", "Menghentikan investasi."], a: 0, exp: "Devisa dipakai membayar impor, utang luar negeri, dan transaksi internasional lainnya." },
+      // MATERI 5
+      { m: "M5", d: "Mudah", q: "Salah satu strategi agar produk lokal mampu bersaing di pasar internasional adalah ...", opts: ["Mengurangi kualitas produk.", "Meningkatkan kualitas dan inovasi.", "Menghentikan promosi.", "Menghindari teknologi."], a: 1, exp: "Kualitas tinggi dan inovasi membuat produk lokal diminati pasar global." },
+      { m: "M5", d: "Mudah", q: "Batik Indonesia memiliki peluang di pasar global karena ...", opts: ["Memiliki nilai budaya dan keunikan.", "Tidak memiliki identitas.", "Tidak diminati konsumen.", "Tidak memiliki nilai ekonomi."], a: 0, exp: "Keunikan motif dan warisan budaya memberi nilai jual tinggi bagi batik di dunia." },
+      { m: "M5", d: "Sedang", q: "Sertifikasi produk diperlukan untuk ...", opts: ["Menjamin standar dan kualitas produk.", "Mengurangi kepercayaan konsumen.", "Menghilangkan identitas produk.", "Menghambat pemasaran."], a: 0, exp: "Sertifikasi meningkatkan kepercayaan pembeli internasional terhadap mutu produk." },
+      { m: "M5", d: "Mudah", q: "Pemanfaatan pemasaran digital membantu produk lokal untuk ...", opts: ["Menjangkau konsumen lebih luas.", "Mengurangi informasi produk.", "Menghentikan perdagangan.", "Membatasi akses pasar."], a: 0, exp: "Platform digital memudahkan UMKM menembus pasar global secara efisien." },
+      { m: "M5", d: "Mudah", q: "Contoh kearifan lokal yang dapat menjadi kekuatan ekonomi Indonesia adalah ...", opts: ["Batik, kerajinan tradisional, dan produk kuliner khas daerah.", "Menghilangkan budaya daerah.", "Mengganti seluruh produk lokal dengan produk asing.", "Menghentikan industri kreatif."], a: 0, exp: "Kearifan lokal melahirkan produk kreatif khas daerah yang bernilai ekonomi tinggi." },
+      // HOTS
+      { m: "HOTS", d: "HOTS", q: "Indonesia memiliki SDA melimpah, tetapi sebagian bahan bakunya masih diekspor tanpa pengolahan. Strategi terbaik untuk meningkatkan nilai ekonomi adalah ...", opts: ["Meningkatkan ekspor bahan mentah saja.", "Mengembangkan industri pengolahan dan produk bernilai tambah.", "Menghentikan seluruh ekspor.", "Mengurangi keterampilan tenaga kerja."], a: 1, exp: "Hilirisasi atau pengolahan dalam negeri meningkatkan nilai tambah dan devisa negara." },
+      { m: "HOTS", d: "HOTS", q: "Sebuah UMKM penghasil kerajinan lokal ingin memasuki pasar internasional. Langkah paling tepat adalah ...", opts: ["Mengabaikan kualitas produk.", "Memperbaiki kualitas, kemasan, sertifikasi, dan pemasaran digital.", "Mengurangi inovasi.", "Menghindari promosi."], a: 1, exp: "Kombinasi kualitas, kemasan menarik, sertifikasi, dan promosi digital kunci sukses ekspor." },
+      { m: "HOTS", d: "HOTS", q: "Suatu negara mengalami defisit perdagangan dalam waktu panjang. Strategi yang dapat dilakukan untuk memperbaiki kondisi tersebut adalah ...", opts: ["Meningkatkan daya saing ekspor dan produktivitas dalam negeri.", "Menghentikan seluruh kegiatan produksi.", "Mengurangi kualitas barang ekspor.", "Menghilangkan semua produk lokal."], a: 0, exp: "Mendorong ekspor dan produktivitas domestik membantu menyeimbangkan neraca perdagangan." },
+      { m: "HOTS", d: "HOTS", q: "Produk kopi lokal Indonesia menghadapi persaingan dengan produk luar negeri. Strategi yang paling tepat adalah ...", opts: ["Menonjolkan kualitas, cita rasa, asal daerah, dan identitas produk.", "Meniru seluruh produk pesaing.", "Menghentikan produksi.", "Mengabaikan kebutuhan konsumen."], a: 0, exp: "Branding asal daerah (indikasi geografis) memperkuat daya saing kopi nusantara." },
+      { m: "HOTS", d: "HOTS", q: "Mengapa penguatan produk lokal penting bagi ketahanan ekonomi nasional?", opts: ["Karena dapat meningkatkan produktivitas, lapangan kerja, dan daya saing ekonomi.", "Karena dapat menghilangkan seluruh perdagangan internasional.", "Karena membuat negara tidak memerlukan inovasi.", "Karena mengurangi kemampuan produksi masyarakat."], a: 0, exp: "Produk lokal yang kuat membuka lapangan kerja dan menjaga kemandirian ekonomi nasional." }
+    ];
+
+    /* =====================================================================
+       5. PERSISTENT STORAGE & STATE
+    ===================================================================== */
+    const STORAGE_KEY = "ita_game_save_v1";
+    let saveData = {
+      coins: 0,
+      unlockedShips: ["s1"],
+      leaderboard: [
+        { name: "Kapten Nusantara", mode: "SOLO", score: 1200, rank: "Platinum Global Trader" },
+        { name: "Siti Aminah", mode: "DUEL", score: 850, rank: "Gold Trader" }
+      ],
+      devPhoto: ""
+    };
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
+    } catch (e) {}
+
+    function persistSave() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+      document.getElementById("menu-coins").textContent = saveData.coins;
+      document.getElementById("setup-coins").textContent = saveData.coins;
+      document.getElementById("menu-ships").textContent = `${saveData.unlockedShips.length}/5`;
+    }
+
+    function resetProgress() {
+      saveData.coins = 0;
+      saveData.unlockedShips = ["s1"];
+      persistSave();
+      renderShipGrid();
+      showToast("Progres telah direset.");
+      closeAllModals();
+    }
+
+    function uploadDevPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        saveData.devPhoto = ev.target.result;
+        document.getElementById("dev-photo").src = saveData.devPhoto;
+        persistSave();
+        showToast("Foto profil berhasil diperbarui!");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    /* =====================================================================
+       6. NAVIGATION & MODALS
+    ===================================================================== */
+    function goScreen(id) {
+      playSfx("click");
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById("screen-" + id).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openModal(id) {
+      playSfx("click");
+      document.getElementById("modal-overlay").classList.remove("hidden");
+      document.getElementById("modal-overlay").classList.add("flex");
+      document.querySelectorAll(".modal-card").forEach(c => c.classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeAllModals() {
+      document.getElementById("modal-overlay").classList.add("hidden");
+      document.getElementById("modal-overlay").classList.remove("flex");
+    }
+
+    function confirmExit() { openModal("modal-exit"); }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function floatReward(text, color = "#fde68a") {
+      const div = document.createElement("div");
+      div.className = "float-reward text-lg";
+      div.style.left = "50%";
+      div.style.top = "40%";
+      div.style.color = color;
+      div.textContent = text;
+      document.body.appendChild(div);
+      setTimeout(() => div.remove(), 1100);
+    }
+
+    function openLeaderboard() {
+      const list = document.getElementById("leaderboard-list");
+      const sorted = [...saveData.leaderboard].sort((a, b) => b.score - a.score).slice(0, 10);
+      list.innerHTML = sorted.map((item, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-cyan-400/20">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs ${idx === 0 ? 'bg-amber-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-cyan-200'}">${idx + 1}</span>
+            <div>
+              <div class="font-bold text-sm text-white">${item.name}</div>
+              <div class="text-[11px] text-cyan-300">${item.mode} • ${item.rank}</div>
+            </div>
+          </div>
+          <div class="font-black text-amber-300 text-sm">${item.score} pts</div>
+        </div>
+      `).join("");
+      openModal("modal-leaderboard");
+    }
+
+    /* =====================================================================
+       7. SETUP FLOW (MODE -> CHARACTER & SHIP)
+    ===================================================================== */
+    let gameMode = "solo"; // solo | duel | squad
+    let totalPlayers = 1;
+    let setupIndex = 0;
+    let players = [];
+    let selectedCharId = "c1";
+    let selectedShipId = "s1";
+
+    function selectMode(mode) {
+      gameMode = mode;
+      totalPlayers = mode === "solo" ? 1 : mode === "duel" ? 2 : 4;
+      setupIndex = 0;
+      players = [];
+      prepareSetupUI();
+      goScreen("setup");
+    }
+
+    function prepareSetupUI() {
+      document.getElementById("setup-subtitle").textContent = `Player ${setupIndex + 1} / ${totalPlayers} (${gameMode.toUpperCase()} MODE)`;
+      document.getElementById("input-player-name").value = `Kapten ${setupIndex + 1}`;
+      selectedCharId = CHARACTERS[setupIndex % CHARACTERS.length].id;
+      selectedShipId = "s1";
+      document.getElementById("setup-next-label").textContent =
+        setupIndex + 1 < totalPlayers ? I18N[currentLang].btn_next_player : I18N[currentLang].btn_start_voyage;
+      renderCharGrid();
+      renderShipGrid();
+    }
+
+    function renderCharGrid() {
+      document.getElementById("char-grid").innerHTML = CHARACTERS.map(c => `
+        <button onclick="selectedCharId='${c.id}'; playSfx('click'); renderCharGrid();"
+          class="p-3 rounded-2xl border border-cyan-400/25 bg-slate-900/60 hover:border-amber-300 flex flex-col items-center gap-1.5 transition ${selectedCharId === c.id ? 'selected-card' : ''}">
+          <span class="text-4xl">${c.avatar}</span>
+          <span class="font-bold text-xs text-white">${c.name}</span>
+          <span class="text-[10px] text-cyan-300">${c.origin}</span>
+        </button>
+      `).join("");
+    }
+
+    function renderShipGrid() {
+      document.getElementById("ship-grid").innerHTML = SHIPS.map(s => {
+        const unlocked = saveData.unlockedShips.includes(s.id);
+        return `
+        <button onclick="clickShip('${s.id}')"
+          class="p-3 rounded-2xl border border-cyan-400/25 bg-slate-900/60 hover:border-amber-300 flex flex-col items-center gap-1.5 text-center transition ${selectedShipId === s.id ? 'selected-card' : ''}">
+          <span class="text-3xl">${s.icon}</span>
+          <span class="font-bold text-xs text-white leading-tight">${s.name}</span>
+          <div class="w-full space-y-1 text-[10px] text-slate-300 mt-1">
+            <div class="flex justify-between"><span>Speed</span><span class="text-cyan-300">${s.speed}</span></div>
+            <div class="flex justify-between"><span>Cargo</span><span class="text-amber-300">${s.cargo}</span></div>
+          </div>
+          ${unlocked
+            ? `<span class="mt-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">TERBUKA</span>`
+            : `<span class="mt-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold"><i class="fa-solid fa-lock mr-1"></i>${s.cost} Koin</span>`
+          }
+        </button>`;
+      }).join("");
+    }
+
+    function clickShip(id) {
+      const ship = SHIPS.find(s => s.id === id);
+      if (saveData.unlockedShips.includes(id)) {
+        selectedShipId = id;
+        playSfx("click");
+      } else if (saveData.coins >= ship.cost) {
+        saveData.coins -= ship.cost;
+        saveData.unlockedShips.push(id);
+        selectedShipId = id;
+        persistSave();
+        playSfx("coin");
+        showToast(`${ship.name} berhasil dibuka!`);
+      } else {
+        playSfx("wrong");
+        showToast(`Koin belum cukup (butuh ${ship.cost} koin).`);
+      }
+      renderShipGrid();
+    }
+
+    function confirmPlayerSetup() {
+      const name = (document.getElementById("input-player-name").value || `Kapten ${setupIndex + 1}`).trim();
+      const charObj = CHARACTERS.find(c => c.id === selectedCharId);
+      const shipObj = SHIPS.find(s => s.id === selectedShipId);
+      players.push({
+        id: setupIndex,
+        name,
+        char: charObj,
+        ship: shipObj,
+        score: 0,
+        coins: 0,
+        correct: 0,
+        wrong: 0,
+        streak: 0,
+        visitedPorts: ["idn"],
+        commodities: [],
+        answered: false
+      });
+
+      if (setupIndex + 1 < totalPlayers) {
+        setupIndex++;
+        prepareSetupUI();
+      } else {
+        ensureAudio();
+        startBgmLoop();
+        if (gameMode === "solo") startSoloGame();
+        else startMultiGame();
+      }
+    }
+
+    /* =====================================================================
+       8. SOLO MODE GAMEPLAY (MAP + 12 PORTS + RANDOMIZED QUESTIONS)
+    ===================================================================== */
+    let soloQuestions = [];
+    let soloCurrentPortIdx = 0;
+    let soloActiveQuestion = null;
+
+    function shuffle(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    function startSoloGame() {
+      soloQuestions = shuffle(QUESTION_BANK);
+      soloCurrentPortIdx = 0;
+      const p = players[0];
+      p.score = 0; p.coins = 0; p.correct = 0; p.wrong = 0; p.streak = 0;
+      p.visitedPorts = ["idn"]; p.commodities = [];
+
+      document.getElementById("solo-avatar").textContent = p.char.avatar;
+      document.getElementById("solo-name").textContent = p.name;
+      document.getElementById("solo-ship-badge").textContent = `${p.ship.icon} ${p.ship.name}`;
+
+      renderWorldMap();
+      updateSoloHud();
+      showPortQuestion(PORTS[0]);
+      goScreen("solo");
+      playSfx("bell");
+    }
+
+    function renderWorldMap() {
+      const p = players[0];
+      const routesG = document.getElementById("map-routes");
+      const portsG = document.getElementById("map-ports");
+
+      let routeHtml = "";
+      for (let i = 0; i < PORTS.length - 1; i++) {
+        routeHtml += `<line x1="${PORTS[i].x}" y1="${PORTS[i].y}" x2="${PORTS[i+1].x}" y2="${PORTS[i+1].y}" />`;
+      }
+      routesG.innerHTML = routeHtml;
+
+      portsG.innerHTML = PORTS.map((port, idx) => {
+        const visited = p.visitedPorts.includes(port.id);
+        return `
+        <g class="port-node" onclick="sailToPort(${idx})">
+          <circle cx="${port.x}" cy="${port.y}" r="${visited ? 9 : 7}" fill="${visited ? '#10b981' : '#f59e0b'}" stroke="#ffffff" stroke-width="2" />
+          <text x="${port.x}" y="${port.y - 12}" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="700">${port.country}</text>
+        </g>`;
+      }).join("");
+
+      const cur = PORTS[soloCurrentPortIdx];
+      document.getElementById("map-ship").setAttribute("transform", `translate(${cur.x}, ${cur.y})`);
+    }
+
+    function sailToPort(idx) {
+      soloCurrentPortIdx = idx;
+      const port = PORTS[idx];
+      document.getElementById("map-ship").setAttribute("transform", `translate(${port.x}, ${port.y})`);
+      document.getElementById("solo-current-loc").textContent = `${port.country} – ${port.city}`;
+      document.getElementById("solo-stage-label").textContent = port.stage;
+      playSfx("bell");
+      showPortQuestion(port);
+    }
+
+    function showPortQuestion(port) {
+      const q = soloQuestions[(soloCurrentPortIdx + players[0].correct + players[0].wrong) % soloQuestions.length];
+      soloActiveQuestion = { q, port };
+      const panel = document.getElementById("solo-panel-content");
+      panel.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30">${port.country} • ${port.city}</span>
+            <span class="px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-200 font-bold">${q.m} • ${q.d}</span>
+          </div>
+          <p class="text-sm sm:text-base font-bold text-white leading-snug">${q.q}</p>
+          <div class="space-y-2" id="solo-options">
+            ${q.opts.map((opt, i) => `
+              <button onclick="answerSolo(${i})" class="opt-btn w-full text-left p-3 rounded-xl bg-slate-900/75 border border-cyan-400/30 text-xs sm:text-sm text-slate-100 flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-300 font-black flex items-center justify-center shrink-0">${["A","B","C","D"][i]}</span>
+                <span>${opt}</span>
+              </button>
+            `).join("")}
+          </div>
+          <div id="solo-feedback" class="hidden p-3 rounded-xl text-xs leading-relaxed"></div>
+        </div>
+        <div class="pt-2 flex justify-end">
+          <button id="solo-next-btn" onclick="nextSoloPort()" class="hidden btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm">
+            ${players[0].visitedPorts.length >= PORTS.length ? 'LIHAT HASIL AKHIR 🏆' : 'PELABUHAN BERIKUTNYA ⛵'}
+          </button>
+        </div>
+      `;
+    }
+
+    function answerSolo(choice) {
+      const p = players[0];
+      const { q, port } = soloActiveQuestion;
+      const btns = document.querySelectorAll("#solo-options button");
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.a) b.classList.add("opt-correct");
+        else if (i === choice) b.classList.add("opt-wrong");
+      });
+
+      const fb = document.getElementById("solo-feedback");
+      fb.classList.remove("hidden");
+
+      if (choice === q.a) {
+        p.correct++;
+        p.streak++;
+        const bonus = p.streak >= 3 ? 50 : 0;
+        p.score += 100 + bonus;
+        p.coins += 50;
+        saveData.coins += 50;
+        if (!p.visitedPorts.includes(port.id)) p.visitedPorts.push(port.id);
+        if (!p.commodities.includes(port.commodity)) p.commodities.push(port.commodity);
+        playSfx("correct");
+        floatReward(`+${100 + bonus} PTS  +50 🪙`, "#fde68a");
+        fb.className = "p-3 rounded-xl text-xs leading-relaxed bg-emerald-950/70 border border-emerald-400/50 text-emerald-100";
+        fb.innerHTML = `<strong class="text-emerald-300">✅ Jawaban Benar!</strong> ${q.exp}`;
+      } else {
+        p.wrong++;
+        p.streak = 0;
+        if (!p.visitedPorts.includes(port.id)) p.visitedPorts.push(port.id);
+        playSfx("wrong");
+        fb.className = "p-3 rounded-xl text-xs leading-relaxed bg-rose-950/70 border border-rose-400/50 text-rose-100";
+        fb.innerHTML = `<strong class="text-rose-300">❌ Kurang Tepat.</strong> ${q.exp}`;
+      }
+
+      persistSave();
+      updateSoloHud();
+      renderWorldMap();
+      document.getElementById("solo-next-btn").classList.remove("hidden");
+    }
+
+    function nextSoloPort() {
+      if (players[0].visitedPorts.length >= PORTS.length) {
+        finishGame();
+        return;
+      }
+      const nextIdx = (soloCurrentPortIdx + 1) % PORTS.length;
+      sailToPort(nextIdx);
+    }
+
+    function updateSoloHud() {
+      const p = players[0];
+      document.getElementById("solo-score").textContent = p.score;
+      document.getElementById("solo-coins").textContent = p.coins;
+      document.getElementById("solo-ports").textContent = `${p.visitedPorts.length}/${PORTS.length}`;
+      document.getElementById("solo-streak").textContent = p.streak;
+      const comm = document.getElementById("solo-commodities");
+      comm.innerHTML = p.commodities.length
+        ? p.commodities.map(c => `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200">${c}</span>`).join("")
+        : `<span class="text-slate-400 italic">${I18N[currentLang].lbl_none_yet}</span>`;
+    }
+
+    /* =====================================================================
+       9. MULTIPLAYER (DUEL 2P & SQUAD 4P LOCAL SPLIT-SCREEN)
+    ===================================================================== */
+    let mpQuestions = [];
+    let mpRound = 0;
+    const MP_TOTAL_ROUNDS = 8;
+
+    function startMultiGame() {
+      mpQuestions = shuffle(QUESTION_BANK).slice(0, MP_TOTAL_ROUNDS);
+      mpRound = 0;
+      const grid = document.getElementById("mp-grid");
+      grid.className = gameMode === "duel" ? "mp-grid-duel flex-1" : "mp-grid-squad flex-1";
+      document.getElementById("mp-header-title").textContent =
+        gameMode === "duel" ? "DUEL MODE: PLAYER 1 VS PLAYER 2" : "SQUAD BATTLE – FOUR CAPTAINS, ONE WORLD";
+      renderMpRound();
+      goScreen("multi");
+      playSfx("bell");
+    }
+
+    function renderMpRound() {
+      if (mpRound >= MP_TOTAL_ROUNDS) { finishGame(); return; }
+      const q = mpQuestions[mpRound];
+      document.getElementById("mp-round-label").textContent = `Ronde ${mpRound + 1}/${MP_TOTAL_ROUNDS}`;
+      players.forEach(p => p.answered = false);
+
+      const grid = document.getElementById("mp-grid");
+      grid.innerHTML = players.map((p, pIdx) => `
+        <div id="mp-card-${pIdx}" class="glass-panel rounded-2xl p-3 flex flex-col justify-between gap-2 border-cyan-400/30">
+          <div class="flex items-center justify-between border-b border-cyan-400/20 pb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">${p.char.avatar}</span>
+              <div>
+                <div class="font-bold text-xs sm:text-sm text-white">${p.name}</div>
+                <div class="text-[10px] text-cyan-300">${p.ship.icon} ${p.ship.name}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-black text-amber-300 text-sm">${p.score} pts</div>
+              <div class="text-[10px] text-emerald-300">✔ ${p.correct} | ✖ ${p.wrong}</div>
+            </div>
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-white leading-snug">${q.q}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${q.opts.map((opt, oIdx) => `
+              <button onclick="answerMp(${pIdx}, ${oIdx})" id="mp-btn-${pIdx}-${oIdx}"
+                class="opt-btn text-left p-2 rounded-xl bg-slate-900/80 border border-cyan-400/25 text-[11px] sm:text-xs text-slate-100">
+                <strong class="text-amber-300 mr-1">${["A","B","C","D"][oIdx]}.</strong>${opt}
+              </button>
+            `).join("")}
+          </div>
+          <div id="mp-fb-${pIdx}" class="text-[11px] text-cyan-200 min-h-[18px]"></div>
+        </div>
+      `).join("");
+    }
+
+    function answerMp(pIdx, choice) {
+      const p = players[pIdx];
+      if (p.answered) return;
+      p.answered = true;
+      const q = mpQuestions[mpRound];
+
+      for (let i = 0; i < 4; i++) {
+        const b = document.getElementById(`mp-btn-${pIdx}-${i}`);
+        if (b) {
+          b.disabled = true;
+          if (i === q.a) b.classList.add("opt-correct");
+          else if (i === choice) b.classList.add("opt-wrong");
+        }
+      }
+
+      const fb = document.getElementById(`mp-fb-${pIdx}`);
+      if (choice === q.a) {
+        p.correct++; p.score += 100; p.coins += 50; saveData.coins += 50;
+        playSfx("correct");
+        fb.innerHTML = `<span class="text-emerald-300 font-bold">✅ Benar! +100 pts</span>`;
+      } else {
+        p.wrong++;
+        playSfx("wrong");
+        fb.innerHTML = `<span class="text-rose-300 font-bold">✖ Salah.</span> ${q.exp}`;
+      }
+
+      persistSave();
+      if (players.every(pl => pl.answered)) {
+        setTimeout(() => { mpRound++; renderMpRound(); }, 1200);
+      }
+    }
+
+    /* =====================================================================
+       10. VICTORY / FINAL RESULT
+    ===================================================================== */
+    function getRankTitle(score) {
+      if (score >= 900) return "Platinum Global Trader";
+      if (score >= 600) return "Gold Trader";
+      if (score >= 300) return "Silver Trader";
+      return "Bronze Trader";
+    }
+
+    function finishGame() {
+      playSfx("victory");
+      const sorted = [...players].sort((a, b) => b.score - a.score);
+      const top = sorted[0];
+      const rank = getRankTitle(top.score);
+      const totalAns = top.correct + top.wrong;
+      const acc = totalAns ? Math.round((top.correct / totalAns) * 100) : 0;
+
+      document.getElementById("victory-rank-badge").textContent = `${rank} • ${top.name}`;
+      document.getElementById("victory-stats").innerHTML = `
+        <div class="p-3 rounded-2xl bg-slate-900/70 border border-amber-400/25"><div class="text-[10px] text-slate-400">Total Skor</div><div class="text-xl font-black text-amber-300">${top.score}</div></div>
+        <div class="p-3 rounded-2xl bg-slate-900/70 border border-emerald-400/25"><div class="text-[10px] text-slate-400">Benar / Salah</div><div class="text-xl font-black text-emerald-300">${top.correct} / ${top.wrong}</div></div>
+        <div class="p-3 rounded-2xl bg-slate-900/70 border border-cyan-400/25"><div class="text-[10px] text-slate-400">Akurasi</div><div class="text-xl font-black text-cyan-300">${acc}%</div></div>
+        <div class="p-3 rounded-2xl bg-slate-900/70 border border-yellow-400/25"><div class="text-[10px] text-slate-400">Koin Diperoleh</div><div class="text-xl font-black text-yellow-300">+${top.coins}</div></div>
+      `;
+
+      const mpBox = document.getElementById("victory-mp-standings");
+      if (players.length > 1) {
+        mpBox.classList.remove("hidden");
+        mpBox.innerHTML = `<div class="text-xs font-bold text-amber-300 uppercase">Klasemen Akhir</div>` +
+          sorted.map((p, i) => `
+            <div class="flex justify-between p-2.5 rounded-xl bg-slate-900/70 border border-cyan-400/20 text-sm">
+              <span><strong>#${i+1}</strong> ${p.char.avatar} ${p.name}</span>
+              <span class="font-black text-amber-300">${p.score} pts</span>
+            </div>
+          `).join("");
+      } else {
+        mpBox.classList.add("hidden");
+      }
+
+      saveData.leaderboard.push({ name: top.name, mode: gameMode.toUpperCase(), score: top.score, rank });
+      persistSave();
+      goScreen("victory");
+    }
+
+    function restartCurrentGame() {
+      if (gameMode === "solo") startSoloGame();
+      else startMultiGame();
+    }
+
+    /* =====================================================================
+       11. THREE.JS 3D OCEAN & MERCHANT SHIP ANIMATION
+    ===================================================================== */
+    let todMode = 0; // 0: Day, 1: Sunset, 2: Night
+    const TOD_LABELS = ["Siang / Cerah", "Matahari Terbenam", "Malam / Cahaya Bintang"];
+    let scene, camera, renderer, waterMesh, shipGroup, sunLight;
+
+    function init3D() {
+      const canvas = document.getElementById("three-bg");
+      if (!window.THREE) return;
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0b3954, 0.015);
+
+      camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 6.5, 19);
+      camera.lookAt(0, 1.5, 0);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      // Lights
+      const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x041326, 1.0);
+      scene.add(hemi);
+      sunLight = new THREE.DirectionalLight(0xfde68a, 1.3);
+      sunLight.position.set(12, 18, 10);
+      scene.add(sunLight);
+
+      // Ocean Plane
+      const waterGeo = new THREE.PlaneGeometry(140, 140, 42, 42);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x08688d,
+        roughness: 0.25,
+        metalness: 0.35,
+        flatShading: true
+      });
+      waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      scene.add(waterMesh);
+
+      // 3D Stylized Merchant Ship
+      shipGroup = new THREE.Group();
+      const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 1.0, 6.2),
+        new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6 })
+      );
+      hull.position.y = 0.5;
+      shipGroup.add(hull);
+
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.3, 5.4),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
+      );
+      deck.position.y = 1.05;
+      shipGroup.add(deck);
+
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 1.0, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      cabin.position.set(0, 1.65, 1.3);
+      shipGroup.add(cabin);
+
+      const mast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 4.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x451a03 })
+      );
+      mast.position.set(0, 3.0, -0.5);
+      shipGroup.add(mast);
+
+      const sail = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.2, 0.1),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+      );
+      sail.position.set(0, 3.2, -0.55);
+      shipGroup.add(sail);
+
+      shipGroup.position.set(4.5, 0, -2);
+      shipGroup.rotation.y = -0.35;
+      scene.add(shipGroup);
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const basePos = waterGeo.attributes.position.array.slice();
+      function animate(t) {
+        requestAnimationFrame(animate);
+        const time = t * 0.0012;
+        const pos = waterGeo.attributes.position.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          const x = basePos[i];
+          const z = basePos[i + 2];
+          pos[i + 1] = Math.sin(x * 0.25 + time * 1.4) * 0.28 + Math.cos(z * 0.22 + time * 1.1) * 0.22;
+        }
+        waterGeo.attributes.position.needsUpdate = true;
+
+        shipGroup.position.y = Math.sin(time * 1.5) * 0.18;
+        shipGroup.rotation.z = Math.sin(time * 1.1) * 0.04;
+        shipGroup.rotation.x = Math.cos(time * 0.9) * 0.025;
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function cycleTimeOfDay() {
+      todMode = (todMode + 1) % 3;
+      document.getElementById("tod-label").textContent = TOD_LABELS[todMode];
+      document.getElementById("settings-tod").textContent = TOD_LABELS[todMode];
+      if (!scene || !sunLight || !waterMesh) return;
+      if (todMode === 0) {
+        sunLight.color.setHex(0xfde68a); sunLight.intensity = 1.3;
+        waterMesh.material.color.setHex(0x08688d);
+        scene.fog.color.setHex(0x0b3954);
+      } else if (todMode === 1) {
+        sunLight.color.setHex(0xfb923c); sunLight.intensity = 1.1;
+        waterMesh.material.color.setHex(0x164e63);
+        scene.fog.color.setHex(0x7c2d12);
+      } else {
+        sunLight.color.setHex(0x93c5fd); sunLight.intensity = 0.65;
+        waterMesh.material.color.setHex(0x041e35);
+        scene.fog.color.setHex(0x020617);
+      }
+      playSfx("click");
+    }
+
+    /* =====================================================================
+       12. BOOTSTRAP ON WINDOW LOAD
+    ===================================================================== */
+    window.addEventListener("load", () => {
+      if (saveData.devPhoto) document.getElementById("dev-photo").src = saveData.devPhoto;
+      applyTranslations();
+      persistSave();
+      init3D();
+    });
+  </script>
+</body>
+</html>
